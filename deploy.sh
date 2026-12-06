@@ -10,34 +10,32 @@ ASSET_NAME="Eaglercraft_1.21_Offline_en_US.1.html"
 mkdir -p public
 
 echo "Fetching release metadata..."
-
 API_URL="https://api.github.com/repos/${REPO}/releases/tags/${TAG}"
 
 release_json="$(curl --fail --silent --show-error --location \
-  -H "Authorization: Bearer ${GH_TOKEN}" \
-  -H "Accept: application/vnd.github+json" \
-  "${API_URL}")"
+  --url "${API_URL}" \
+  --header "Authorization: Bearer ${GH_TOKEN}" \
+  --header "Accept: application/vnd.github+json")"
 
 echo "Finding release asset..."
-
 asset_id="$(python3 -c '
 import json, sys
-d = json.load(sys.stdin)
-matches = [a["id"] for a in d["assets"] if a["name"] == sys.argv[1]]
-if not matches:
-    raise SystemExit("Asset not found in release")
+data = json.load(sys.stdin)
+matches = [str(a["id"]) for a in data.get("assets", []) if a.get("name") == sys.argv[1]]
+if len(matches) != 1:
+    raise SystemExit(f"Expected exactly one matching asset; found {len(matches)}")
 print(matches[0])
 ' "${ASSET_NAME}" <<< "${release_json}")"
 
-echo "Downloading asset ${asset_id}..."
-
+echo "Resolved asset ID: ${asset_id}"
 ASSET_URL="https://api.github.com/repos/${REPO}/releases/assets/${asset_id}"
+printf 'Downloading from: %s\n' "${ASSET_URL}"
 
-curl --fail --location --retry 3 \
-  -H "Authorization: Bearer ${GH_TOKEN}" \
-  -H "Accept: application/octet-stream" \
-  "${ASSET_URL}" \
-  -o public/index.html
+curl --fail --silent --show-error --location --retry 3 \
+  --url "${ASSET_URL}" \
+  --header "Authorization: Bearer ${GH_TOKEN}" \
+  --header "Accept: application/octet-stream" \
+  --output public/index.html
 
 test -s public/index.html
 echo "Downloaded game HTML successfully."
